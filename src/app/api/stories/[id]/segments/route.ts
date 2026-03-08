@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addSegment, getVoteScore, getUserVote } from "@/lib/store";
+import { moderateContent } from "@/lib/llm";
 import { ANON_USER_COOKIE, generateUserId } from "@/lib/auth";
 
 export async function POST(
@@ -17,6 +18,17 @@ export async function POST(
     return NextResponse.json({ error: "Content is required" }, { status: 400 });
   }
 
+  // Content moderation (non-blocking: only reject if explicitly flagged)
+  const modResult = await moderateContent(content.trim());
+  if (modResult.flagged) {
+    return NextResponse.json(
+      {
+        error: `Your segment was flagged by our content filter: ${modResult.reason}. Please revise and try again.`,
+      },
+      { status: 422 }
+    );
+  }
+
   const segment = addSegment(id, content.trim(), userId);
   if (!segment) {
     return NextResponse.json({ error: "Story not found" }, { status: 404 });
@@ -31,6 +43,8 @@ export async function POST(
     score: getVoteScore(segment),
     userVote: getUserVote(segment, userId),
     isOwn: true,
+    status: segment.status,
+    round: segment.round,
   };
 
   const res = NextResponse.json({ segment: payload }, { status: 201 });

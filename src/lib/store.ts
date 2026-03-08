@@ -2,10 +2,14 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join } from "path";
 import { v4 as uuidv4 } from "uuid";
 
+export const SELECTION_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 export interface Vote {
   userId: string;
   value: 1 | -1;
 }
+
+export type SegmentStatus = "pending" | "selected" | "archived";
 
 export interface Segment {
   id: string;
@@ -14,6 +18,8 @@ export interface Segment {
   authorId: string;
   createdAt: string;
   votes: Vote[];
+  status: SegmentStatus;
+  round: number;
 }
 
 export interface Story {
@@ -23,6 +29,9 @@ export interface Story {
   authorId: string;
   createdAt: string;
   segments: Segment[];
+  currentRound: number;
+  nextSelectionAt: string;
+  genre?: string;
 }
 
 interface StoreData {
@@ -52,7 +61,7 @@ function saveData(data: StoreData): void {
 }
 
 // In-memory cache initialized from disk
-let memoryStore: StoreData = loadData();
+const memoryStore: StoreData = loadData();
 
 function persist() {
   saveData(memoryStore);
@@ -69,7 +78,8 @@ export function getStory(id: string): Story | undefined {
 export function createStory(
   title: string,
   description: string,
-  authorId: string
+  authorId: string,
+  genre?: string
 ): Story {
   const story: Story = {
     id: uuidv4(),
@@ -78,6 +88,9 @@ export function createStory(
     authorId,
     createdAt: new Date().toISOString(),
     segments: [],
+    currentRound: 1,
+    nextSelectionAt: new Date(Date.now() + SELECTION_INTERVAL_MS).toISOString(),
+    genre: genre ?? undefined,
   };
   memoryStore.stories.push(story);
   persist();
@@ -98,6 +111,8 @@ export function addSegment(
     authorId,
     createdAt: new Date().toISOString(),
     votes: [],
+    status: "pending",
+    round: story.currentRound ?? 1,
   };
   story.segments.push(segment);
   persist();
@@ -139,3 +154,113 @@ export function getUserVote(segment: Segment, userId: string): 1 | -1 | 0 {
   const vote = segment.votes.find((v) => v.userId === userId);
   return vote ? vote.value : 0;
 }
+
+/**
+ * Returns the canonical (selected) segments of a story in order.
+ */
+export function getCanonicalSegments(storyId: string): Segment[] {
+  const story = memoryStore.stories.find((s) => s.id === storyId);
+  if (!story) return [];
+  return story.segments
+    .filter((seg) => seg.status === "selected")
+    .sort((a, b) => a.round - b.round);
+}
+
+/**
+ * Selects the winner for the current round of a story.
+ * The pending segment with the highest vote score wins.
+ * All other pending segments for that round are archived.
+ * Returns the winning segment, or null if no pending segments exist.
+ */
+export function selectRoundWinner(storyId: string): Segment | null {
+  const story = memoryStore.stories.find((s) => s.id === storyId);
+  if (!story) return null;
+
+  const round = story.currentRound ?? 1;
+  const pending = story.segments.filter(
+    (seg) => seg.status === "pending" && seg.round === round
+  );
+
+  if (pending.length === 0) {
+    // No pending segments – advance round timer anyway
+    story.currentRound = round + 1;
+    story.nextSelectionAt = new Date(
+      Date.now() + SELECTION_INTERVAL_MS
+    ).toISOString();
+    persist();
+    return null;
+  }
+
+  // Pick winner by highest score; tie-break by earliest creation time
+  const winner = pending.reduce((best, seg) => {
+    const bestScore = getVoteScore(best);
+    const segScore = getVoteScore(seg);
+    if (segScore > bestScore) return seg;
+    if (segScore === bestScore && seg.createdAt < best.createdAt) return seg;
+    return best;
+  });
+
+  // Mark winner as selected, rest as archived
+  for (const seg of pending) {
+    seg.status = seg.id === winner.id ? "selected" : "archived";
+  }
+
+  // Advance to next round
+  story.currentRound = round + 1;
+  story.nextSelectionAt = new Date(
+    Date.now() + SELECTION_INTERVAL_MS
+  ).toISOString();
+
+  persist();
+  return winner;
+}
+
+/**
+ * Auto-selects winners for all stories whose nextSelectionAt time has passed.
+ * Returns the number of stories processed.
+ */
+export function runScheduledSelections(): number {
+  const now = new Date();
+  let count = 0;
+  for (const story of memoryStore.stories) {
+    const selectionTime = new Date(story.nextSelectionAt ?? 0);
+    if (selectionTime <= now) {
+      selectRoundWinner(story.id);
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Migrate legacy stories that lack the new fields.
+ */
+export function migrateLegacyStories(): void {
+  let changed = false;
+  for (const story of memoryStore.stories) {
+    if (story.currentRound === undefined) {
+      story.currentRound = 1;
+      changed = true;
+    }
+    if (!story.nextSelectionAt) {
+      story.nextSelectionAt = new Date(
+        Date.now() + SELECTION_INTERVAL_MS
+      ).toISOString();
+      changed = true;
+    }
+    for (const seg of story.segments) {
+      if (seg.status === undefined) {
+        seg.status = "pending";
+        changed = true;
+      }
+      if (seg.round === undefined) {
+        seg.round = 1;
+        changed = true;
+      }
+    }
+  }
+  if (changed) persist();
+}
+
+// Run migration on module load
+migrateLegacyStories();

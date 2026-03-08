@@ -12,6 +12,10 @@ export async function GET(request: NextRequest) {
     authorId: s.authorId,
     createdAt: s.createdAt,
     segmentCount: s.segments.length,
+    selectedCount: s.segments.filter((seg) => seg.status === "selected").length,
+    currentRound: s.currentRound,
+    nextSelectionAt: s.nextSelectionAt,
+    genre: s.genre ?? null,
     isOwn: s.authorId === userId,
   }));
 
@@ -30,9 +34,10 @@ export async function POST(request: NextRequest) {
   if (!userId) userId = generateUserId();
 
   const body = await request.json();
-  const { title, description } = body as {
+  const { title, description, genre } = body as {
     title?: string;
     description?: string;
+    genre?: string;
   };
 
   if (!title || title.trim().length === 0) {
@@ -42,7 +47,8 @@ export async function POST(request: NextRequest) {
   const story = createStory(
     title.trim(),
     (description ?? "").trim(),
-    userId
+    userId,
+    genre?.trim() ?? undefined
   );
 
   const res = NextResponse.json({ story }, { status: 201 });

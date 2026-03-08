@@ -24,9 +24,17 @@ export default function RootLayout({
                 StoryGame
               </span>
             </Link>
-            <span className="text-xs text-gray-500 hidden sm:block">
-              Anonymous collaborative storytelling
-            </span>
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-gray-500 hidden sm:block">
+                Anonymous collaborative storytelling
+              </span>
+              <Link
+                href="/admin"
+                className="text-xs text-gray-600 hover:text-indigo-400 transition-colors"
+              >
+                Admin
+              </Link>
+            </div>
           </div>
         </header>
         <main className="max-w-4xl mx-auto px-4 py-8">{children}</main>
