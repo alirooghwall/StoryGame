@@ -52,7 +52,7 @@ function saveData(data: StoreData): void {
 }
 
 // In-memory cache initialized from disk
-let memoryStore: StoreData = loadData();
+const memoryStore: StoreData = loadData();
 
 function persist() {
   saveData(memoryStore);
