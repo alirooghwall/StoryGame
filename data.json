@@ -1,0 +1,34 @@
+{
+  "stories": [
+    {
+      "id": "ad0f118e-726a-430c-a360-f2be1d5605e7",
+      "title": "The Haunted Lighthouse",
+      "description": "A mysterious tale set in an abandoned lighthouse on the stormy coast.",
+      "authorId": "0bfd26f0-c2cb-4759-8723-bb3fce33bc3a",
+      "createdAt": "2026-03-08T16:01:42.111Z",
+      "segments": [
+        {
+          "id": "60025ded-9ff7-46e4-af15-8a17e829376e",
+          "storyId": "ad0f118e-726a-430c-a360-f2be1d5605e7",
+          "content": "The old lighthouse stood at the edge of the world, its beacon dark for twenty years. No one dared to go near it — not since the keeper vanished one stormy November night, leaving behind only a single candle still burning and a logbook filled with increasingly frantic entries about \"the light from below.\"",
+          "authorId": "0bfd26f0-c2cb-4759-8723-bb3fce33bc3a",
+          "createdAt": "2026-03-08T16:01:56.318Z",
+          "votes": [
+            {
+              "userId": "0bfd26f0-c2cb-4759-8723-bb3fce33bc3a",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "id": "828980e8-cf72-480b-a398-01c3b6eb4ea1",
+          "storyId": "ad0f118e-726a-430c-a360-f2be1d5605e7",
+          "content": "Marina had heard the legends all her life. But when her sister went missing near the same stretch of rocky shoreline, she knew she had no choice. Armed with her grandfather's journal and a flashlight held together with electrical tape, she climbed the crumbling lighthouse stairs — and immediately noticed the scratches on the wall. Words, clawed into the stone: \"IT BREATHES.\"",
+          "authorId": "0bfd26f0-c2cb-4759-8723-bb3fce33bc3a",
+          "createdAt": "2026-03-08T16:02:10.887Z",
+          "votes": []
+        }
+      ]
+    }
+  ]
+}
